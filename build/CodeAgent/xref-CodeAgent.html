@@ -4567,6 +4567,7 @@ imported by:
  &#8226;   <a href="#fsspec.registry">fsspec.registry</a>
  &#8226;   <a href="#fsspec.spec">fsspec.spec</a>
  &#8226;   <a href="#fsspec.utils">fsspec.utils</a>
+ &#8226;   <a href="#gui.window">gui.window</a>
  &#8226;   <a href="#httpcore._api">httpcore._api</a>
  &#8226;   <a href="#httpcore._async.connection">httpcore._async.connection</a>
  &#8226;   <a href="#httpcore._async.connection_pool">httpcore._async.connection_pool</a>
@@ -11307,9 +11308,12 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#generate">generate</a>
+    <a href="#clarify">clarify</a>
+ &#8226;   <a href="#generate">generate</a>
  &#8226;   <a href="#gui.dialogs">gui.dialogs</a>
+ &#8226;   <a href="#gui.window">gui.window</a>
  &#8226;   <a href="#plan">plan</a>
+ &#8226;   <a href="#postgen">postgen</a>
  &#8226;   <a href="#runner">runner</a>
 
   </div>
@@ -13932,6 +13936,25 @@ imports:
   <div class="import">
 imported by:
     <a href="#charset_normalizer">charset_normalizer</a>
+
+  </div>
+
+</div>
+
+<div class="node">
+  <a name="clarify"></a>
+  <a target="code" href="///E:/code/Code-Agent/src/clarify.py" type="text/plain"><tt>clarify</tt></a>
+<span class="moduletype">SourceModule</span>  <div class="import">
+imports:
+    <a href="#api">api</a>
+ &#8226;   <a href="#json">json</a>
+ &#8226;   <a href="#re">re</a>
+ &#8226;   <a href="#typing">typing</a>
+
+  </div>
+  <div class="import">
+imported by:
+    <a href="#runner">runner</a>
 
   </div>
 
@@ -17358,7 +17381,6 @@ imported by:
  &#8226;   <a href="#fsspec.implementations.sftp">fsspec.implementations.sftp</a>
  &#8226;   <a href="#fsspec.implementations.smb">fsspec.implementations.smb</a>
  &#8226;   <a href="#fsspec.implementations.webhdfs">fsspec.implementations.webhdfs</a>
- &#8226;   <a href="#gui.feed">gui.feed</a>
  &#8226;   <a href="#http.cookiejar">http.cookiejar</a>
  &#8226;   <a href="#http.server">http.server</a>
  &#8226;   <a href="#httpx._client">httpx._client</a>
@@ -17882,24 +17904,6 @@ imported by:
 <span class="moduletype">MissingModule</span>  <div class="import">
 imported by:
     <a href="#PIL.Image">PIL.Image</a>
-
-  </div>
-
-</div>
-
-<div class="node">
-  <a name="detect"></a>
-  <a target="code" href="///E:/code/Code-Agent/src/detect.py" type="text/plain"><tt>detect</tt></a>
-<span class="moduletype">SourceModule</span>  <div class="import">
-imports:
-    <a href="#pathlib">pathlib</a>
- &#8226;   <a href="#typing">typing</a>
-
-  </div>
-  <div class="import">
-imported by:
-    <a href="#gui.window">gui.window</a>
- &#8226;   <a href="#runner">runner</a>
 
   </div>
 
@@ -23407,12 +23411,16 @@ imports:
     <a href="#api">api</a>
  &#8226;   <a href="#json">json</a>
  &#8226;   <a href="#pathlib">pathlib</a>
+ &#8226;   <a href="#re">re</a>
+ &#8226;   <a href="#threading">threading</a>
+ &#8226;   <a href="#time">time</a>
  &#8226;   <a href="#typing">typing</a>
 
   </div>
   <div class="import">
 imported by:
-    <a href="#runner">runner</a>
+    <a href="#postgen">postgen</a>
+ &#8226;   <a href="#runner">runner</a>
 
   </div>
 
@@ -23587,8 +23595,6 @@ imported by:
 <span class="moduletype">Package</span>  <div class="import">
 imported by:
     <a href="#gui.dialogs">gui.dialogs</a>
- &#8226;   <a href="#gui.feed">gui.feed</a>
- &#8226;   <a href="#gui.tree">gui.tree</a>
  &#8226;   <a href="#gui.window">gui.window</a>
 
   </div>
@@ -23615,61 +23621,21 @@ imported by:
 </div>
 
 <div class="node">
-  <a name="gui.feed"></a>
-  <a target="code" href="///E:/code/Code-Agent/src/gui/feed.py" type="text/plain"><tt>gui.feed</tt></a>
-<span class="moduletype">SourceModule</span>  <div class="import">
-imports:
-    <a href="#datetime">datetime</a>
- &#8226;   <a href="#gui">gui</a>
- &#8226;   <a href="#tkinter">tkinter</a>
-
-  </div>
-  <div class="import">
-imported by:
-    <a href="#gui.window">gui.window</a>
-
-  </div>
-
-</div>
-
-<div class="node">
-  <a name="gui.tree"></a>
-  <a target="code" href="///E:/code/Code-Agent/src/gui/tree.py" type="text/plain"><tt>gui.tree</tt></a>
-<span class="moduletype">SourceModule</span>  <div class="import">
-imports:
-    <a href="#gui">gui</a>
- &#8226;   <a href="#pathlib">pathlib</a>
- &#8226;   <a href="#tkinter">tkinter</a>
- &#8226;   <a href="#tkinter.ttk">tkinter.ttk</a>
- &#8226;   <a href="#typing">typing</a>
-
-  </div>
-  <div class="import">
-imported by:
-    <a href="#gui.window">gui.window</a>
-
-  </div>
-
-</div>
-
-<div class="node">
   <a name="gui.window"></a>
   <a target="code" href="///E:/code/Code-Agent/src/gui/window.py" type="text/plain"><tt>gui.window</tt></a>
 <span class="moduletype">SourceModule</span>  <div class="import">
 imports:
-    <a href="#config">config</a>
+    <a href="#__future__">__future__</a>
+ &#8226;   <a href="#api">api</a>
+ &#8226;   <a href="#config">config</a>
  &#8226;   <a href="#customtkinter">customtkinter</a>
- &#8226;   <a href="#detect">detect</a>
  &#8226;   <a href="#gui">gui</a>
  &#8226;   <a href="#gui.dialogs">gui.dialogs</a>
- &#8226;   <a href="#gui.feed">gui.feed</a>
- &#8226;   <a href="#gui.tree">gui.tree</a>
- &#8226;   <a href="#os">os</a>
  &#8226;   <a href="#pathlib">pathlib</a>
  &#8226;   <a href="#runner">runner</a>
- &#8226;   <a href="#sys">sys</a>
  &#8226;   <a href="#tkinter">tkinter</a>
  &#8226;   <a href="#tkinter.filedialog">tkinter.filedialog</a>
+ &#8226;   <a href="#typing">typing</a>
 
   </div>
   <div class="import">
@@ -28068,6 +28034,7 @@ imports:
 imported by:
     <a href="#_pytest.cacheprovider">_pytest.cacheprovider</a>
  &#8226;   <a href="#charset_normalizer.models">charset_normalizer.models</a>
+ &#8226;   <a href="#clarify">clarify</a>
  &#8226;   <a href="#config">config</a>
  &#8226;   <a href="#customtkinter.windows.widgets.theme.theme_manager">customtkinter.windows.widgets.theme.theme_manager</a>
  &#8226;   <a href="#dateutil.zoneinfo">dateutil.zoneinfo</a>
@@ -60576,7 +60543,6 @@ imported by:
  &#8226;   <a href="#getpass">getpass</a>
  &#8226;   <a href="#gettext">gettext</a>
  &#8226;   <a href="#glob">glob</a>
- &#8226;   <a href="#gui.window">gui.window</a>
  &#8226;   <a href="#gzip">gzip</a>
  &#8226;   <a href="#http.cookiejar">http.cookiejar</a>
  &#8226;   <a href="#http.server">http.server</a>
@@ -73827,7 +73793,6 @@ imported by:
  &#8226;   <a href="#config">config</a>
  &#8226;   <a href="#customtkinter.windows.widgets.theme.theme_manager">customtkinter.windows.widgets.theme.theme_manager</a>
  &#8226;   <a href="#darkdetect._mac_detect">darkdetect._mac_detect</a>
- &#8226;   <a href="#detect">detect</a>
  &#8226;   <a href="#dotenv.main">dotenv.main</a>
  &#8226;   <a href="#fix">fix</a>
  &#8226;   <a href="#fsspec.core">fsspec.core</a>
@@ -73835,7 +73800,6 @@ imported by:
  &#8226;   <a href="#fsspec.json">fsspec.json</a>
  &#8226;   <a href="#fsspec.utils">fsspec.utils</a>
  &#8226;   <a href="#generate">generate</a>
- &#8226;   <a href="#gui.tree">gui.tree</a>
  &#8226;   <a href="#gui.window">gui.window</a>
  &#8226;   <a href="#httpx._multipart">httpx._multipart</a>
  &#8226;   <a href="#importlib.metadata">importlib.metadata</a>
@@ -73861,6 +73825,7 @@ imported by:
  &#8226;   <a href="#pandas.io.spss">pandas.io.spss</a>
  &#8226;   <a href="#pathlib._abc">pathlib._abc</a>
  &#8226;   <a href="#pathlib._local">pathlib._local</a>
+ &#8226;   <a href="#postgen">postgen</a>
  &#8226;   <a href="#preprocess">preprocess</a>
  &#8226;   <a href="#pydantic._internal._generate_schema">pydantic._internal._generate_schema</a>
  &#8226;   <a href="#pydantic._internal._git">pydantic._internal._git</a>
@@ -74440,6 +74405,26 @@ imported by:
  &#8226;   <a href="#setuptools.wheel">setuptools.wheel</a>
  &#8226;   <a href="#xml.dom.xmlbuilder">xml.dom.xmlbuilder</a>
  &#8226;   <a href="#zipfile._path">zipfile._path</a>
+
+  </div>
+
+</div>
+
+<div class="node">
+  <a name="postgen"></a>
+  <a target="code" href="///E:/code/Code-Agent/src/postgen.py" type="text/plain"><tt>postgen</tt></a>
+<span class="moduletype">SourceModule</span>  <div class="import">
+imports:
+    <a href="#api">api</a>
+ &#8226;   <a href="#generate">generate</a>
+ &#8226;   <a href="#pathlib">pathlib</a>
+ &#8226;   <a href="#re">re</a>
+ &#8226;   <a href="#typing">typing</a>
+
+  </div>
+  <div class="import">
+imported by:
+    <a href="#runner">runner</a>
 
   </div>
 
@@ -86848,6 +86833,7 @@ imported by:
  &#8226;   <a href="#charset_normalizer.constant">charset_normalizer.constant</a>
  &#8226;   <a href="#charset_normalizer.models">charset_normalizer.models</a>
  &#8226;   <a href="#charset_normalizer.utils">charset_normalizer.utils</a>
+ &#8226;   <a href="#clarify">clarify</a>
  &#8226;   <a href="#click._compat">click._compat</a>
  &#8226;   <a href="#click.shell_completion">click.shell_completion</a>
  &#8226;   <a href="#click.termui">click.termui</a>
@@ -86894,6 +86880,7 @@ imported by:
  &#8226;   <a href="#fsspec.spec">fsspec.spec</a>
  &#8226;   <a href="#fsspec.utils">fsspec.utils</a>
  &#8226;   <a href="#ftplib">ftplib</a>
+ &#8226;   <a href="#generate">generate</a>
  &#8226;   <a href="#gettext">gettext</a>
  &#8226;   <a href="#glob">glob</a>
  &#8226;   <a href="#h11._events">h11._events</a>
@@ -86994,6 +86981,7 @@ imported by:
  &#8226;   <a href="#plan">plan</a>
  &#8226;   <a href="#platform">platform</a>
  &#8226;   <a href="#posixpath">posixpath</a>
+ &#8226;   <a href="#postgen">postgen</a>
  &#8226;   <a href="#pprint">pprint</a>
  &#8226;   <a href="#preprocess">preprocess</a>
  &#8226;   <a href="#pycparser.c_lexer">pycparser.c_lexer</a>
@@ -87885,12 +87873,13 @@ imported by:
 <span class="moduletype">SourceModule</span>  <div class="import">
 imports:
     <a href="#api">api</a>
+ &#8226;   <a href="#clarify">clarify</a>
  &#8226;   <a href="#config">config</a>
- &#8226;   <a href="#detect">detect</a>
  &#8226;   <a href="#fix">fix</a>
  &#8226;   <a href="#generate">generate</a>
  &#8226;   <a href="#pathlib">pathlib</a>
  &#8226;   <a href="#plan">plan</a>
+ &#8226;   <a href="#postgen">postgen</a>
  &#8226;   <a href="#preprocess">preprocess</a>
  &#8226;   <a href="#threading">threading</a>
  &#8226;   <a href="#traceback">traceback</a>
@@ -93091,7 +93080,6 @@ imported by:
  &#8226;   <a href="#getpass">getpass</a>
  &#8226;   <a href="#gettext">gettext</a>
  &#8226;   <a href="#glob">glob</a>
- &#8226;   <a href="#gui.window">gui.window</a>
  &#8226;   <a href="#gzip">gzip</a>
  &#8226;   <a href="#h11._receivebuffer">h11._receivebuffer</a>
  &#8226;   <a href="#http.client">http.client</a>
@@ -93696,6 +93684,7 @@ imported by:
  &#8226;   <a href="#fsspec.caching">fsspec.caching</a>
  &#8226;   <a href="#fsspec.fuse">fsspec.fuse</a>
  &#8226;   <a href="#fsspec.spec">fsspec.spec</a>
+ &#8226;   <a href="#generate">generate</a>
  &#8226;   <a href="#http.cookiejar">http.cookiejar</a>
  &#8226;   <a href="#httpcore._synchronization">httpcore._synchronization</a>
  &#8226;   <a href="#importlib.util">importlib.util</a>
@@ -93789,6 +93778,7 @@ imported by:
  &#8226;   <a href="#fsspec.implementations.cached">fsspec.implementations.cached</a>
  &#8226;   <a href="#fsspec.implementations.smb">fsspec.implementations.smb</a>
  &#8226;   <a href="#gc">gc</a>
+ &#8226;   <a href="#generate">generate</a>
  &#8226;   <a href="#gzip">gzip</a>
  &#8226;   <a href="#http.cookiejar">http.cookiejar</a>
  &#8226;   <a href="#http.cookies">http.cookies</a>
@@ -93895,8 +93885,6 @@ imported by:
  &#8226;   <a href="#customtkinter.windows.widgets.ctk_tabview">customtkinter.windows.widgets.ctk_tabview</a>
  &#8226;   <a href="#customtkinter.windows.widgets.ctk_textbox">customtkinter.windows.widgets.ctk_textbox</a>
  &#8226;   <a href="#customtkinter.windows.widgets.scaling.scaling_tracker">customtkinter.windows.widgets.scaling.scaling_tracker</a>
- &#8226;   <a href="#gui.feed">gui.feed</a>
- &#8226;   <a href="#gui.tree">gui.tree</a>
  &#8226;   <a href="#gui.window">gui.window</a>
  &#8226;   <a href="#main.py">main.py</a>
  &#8226;   <a href="#tkinter.commondialog">tkinter.commondialog</a>
@@ -94051,7 +94039,6 @@ imports:
   <div class="import">
 imported by:
     <a href="#customtkinter.windows.widgets.core_widget_classes.ctk_base_class">customtkinter.windows.widgets.core_widget_classes.ctk_base_class</a>
- &#8226;   <a href="#gui.tree">gui.tree</a>
  &#8226;   <a href="#main.py">main.py</a>
 
   </div>
@@ -97077,6 +97064,7 @@ imported by:
  &#8226;   <a href="#charset_normalizer.legacy">charset_normalizer.legacy</a>
  &#8226;   <a href="#charset_normalizer.models">charset_normalizer.models</a>
  &#8226;   <a href="#charset_normalizer.utils">charset_normalizer.utils</a>
+ &#8226;   <a href="#clarify">clarify</a>
  &#8226;   <a href="#click._compat">click._compat</a>
  &#8226;   <a href="#click._termui_impl">click._termui_impl</a>
  &#8226;   <a href="#click._utils">click._utils</a>
@@ -97124,7 +97112,6 @@ imported by:
  &#8226;   <a href="#customtkinter.windows.widgets.theme.theme_manager">customtkinter.windows.widgets.theme.theme_manager</a>
  &#8226;   <a href="#darkdetect._dummy">darkdetect._dummy</a>
  &#8226;   <a href="#darkdetect._mac_detect">darkdetect._mac_detect</a>
- &#8226;   <a href="#detect">detect</a>
  &#8226;   <a href="#distro.distro">distro.distro</a>
  &#8226;   <a href="#dotenv">dotenv</a>
  &#8226;   <a href="#dotenv.main">dotenv.main</a>
@@ -97146,7 +97133,7 @@ imported by:
  &#8226;   <a href="#fsspec.utils">fsspec.utils</a>
  &#8226;   <a href="#functools">functools</a>
  &#8226;   <a href="#generate">generate</a>
- &#8226;   <a href="#gui.tree">gui.tree</a>
+ &#8226;   <a href="#gui.window">gui.window</a>
  &#8226;   <a href="#h11._connection">h11._connection</a>
  &#8226;   <a href="#h11._events">h11._events</a>
  &#8226;   <a href="#h11._headers">h11._headers</a>
@@ -98021,6 +98008,7 @@ imported by:
  &#8226;   <a href="#pluggy._tracing">pluggy._tracing</a>
  &#8226;   <a href="#pluggy._version">pluggy._version</a>
  &#8226;   <a href="#pluggy._warnings">pluggy._warnings</a>
+ &#8226;   <a href="#postgen">postgen</a>
  &#8226;   <a href="#preprocess">preprocess</a>
  &#8226;   <a href="#pycparser.ast_transforms">pycparser.ast_transforms</a>
  &#8226;   <a href="#pycparser.c_ast">pycparser.c_ast</a>
