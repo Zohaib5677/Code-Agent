@@ -1,22 +1,30 @@
 import json
 import re
-from typing import Callable
+from typing import Callable, Optional
 
 from api import DeepSeekClient, PLANNER_SYSTEM
 
-MAX_FILES = 25   # hard cap — keeps generation cost predictable
+MAX_FILES = 35   # hard cap — ~$0.10–0.30 generation cost, well under $1
 
 _PLAN_USER_TMPL = """\
+{clarification_block}
 Analyze this architecture documentation and produce a file plan.
 
 ARCHITECTURE:
 {arch_json}
 
 Rules:
-- Maximum {max_files} files total. Prioritise: entry points, core domain logic, \
-shared utilities, one representative test per service, Dockerfile, SQL schema, \
-k8s deployment manifest, README.
-- Skip: lock files, generated files, IDE configs, duplicate configs.
+1. COVERAGE FIRST — identify every major component/service/module. \
+Each must have at least one file before any component gets a second file.
+2. MANDATORY — every plan must include:
+   - Dependency manifest: package.json OR requirements.txt (match the tech stack)
+   - README.md
+   - Dockerfile (if the architecture mentions containers or deployment)
+   - At least one test file per major component/service
+   - Frontend/UI source files IF a web or desktop UI was specified in the architecture or clarifications
+3. Maximum {max_files} files total. After mandatory coverage, add: \
+entry points, core domain logic, shared utilities, SQL schema, k8s manifest.
+4. Skip: lock files (package-lock.json, yarn.lock), generated files, IDE configs.
 
 Respond with ONLY valid JSON — no markdown fences, no text before or after:
 {{
@@ -29,7 +37,10 @@ Respond with ONLY valid JSON — no markdown fences, no text before or after:
 }}"""
 
 _PLAN_USER_FALLBACK = """\
-List the {max_files} most important files for this project as JSON.
+{clarification_block}
+List the {max_files} most important files for this project as JSON. \
+Ensure every component has at least one file, and always include \
+package.json or requirements.txt, README.md, Dockerfile, and test files.
 Architecture: {arch_json}
 Return ONLY: {{"project_name":"...","tech_stack":"...","language":"...","files":[{{"path":"...","description":"...","type":"source"}}]}}"""
 
@@ -51,11 +62,27 @@ def generate_plan(
     client: DeepSeekClient,
     arch_json: str,
     log: Callable[[str], None],
+    clarifications: Optional[str] = None,
 ) -> dict:
+    # Inject clarifications as a highly visible block at the top of the prompt
+    if clarifications:
+        cblock = (
+            "=" * 60 + "\n"
+            "MANDATORY USER REQUIREMENTS — incorporate into every decision:\n"
+            f"{clarifications}\n"
+            "=" * 60 + "\n\n"
+        )
+    else:
+        cblock = ""
+
     templates = [_PLAN_USER_TMPL, _PLAN_USER_FALLBACK]
     for attempt, tmpl in enumerate(templates, 1):
         log(f"📋 Call 1/2 — generating file plan (attempt {attempt})...")
-        user_msg = tmpl.format(arch_json=arch_json, max_files=MAX_FILES)
+        user_msg = tmpl.format(
+            arch_json=arch_json,
+            max_files=MAX_FILES,
+            clarification_block=cblock,
+        )
         try:
             raw = client.call(PLANNER_SYSTEM, user_msg)
         except RuntimeError as exc:
@@ -77,7 +104,6 @@ def generate_plan(
                 )
             continue
 
-        # Enforce hard cap
         files = plan.get("files", [])
         if len(files) > MAX_FILES:
             plan["files"] = files[:MAX_FILES]
@@ -85,7 +111,6 @@ def generate_plan(
 
         log(f"   Project : {plan.get('project_name', 'unknown')}")
         log(f"   Stack   : {plan.get('tech_stack', 'unknown')}")
-        log(f"   Language: {plan.get('language', 'unknown')}")
         log(f"   Files   : {len(plan.get('files', []))}")
         return plan
 

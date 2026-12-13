@@ -11,6 +11,9 @@ _PRICE_INPUT_MISS = 0.66   # cache miss
 _PRICE_INPUT_HIT  = 0.022  # cache hit (~97% cheaper — kicks in on Call 2 of same run)
 _PRICE_OUTPUT     = 1.98
 
+# thinking disabled: prevents ~80K hidden reasoning tokens per call
+_THINKING_OFF = {"thinking": {"type": "disabled"}}
+
 # ── System prompts ────────────────────────────────────────────────────────────
 # Short, role-specific, identical within each role → maximises prefix caching.
 
@@ -30,9 +33,6 @@ Start your response immediately with <file — zero preamble. \
 End immediately after the last </file> — zero summary. \
 No truncation. No placeholders."""
 
-# thinking disabled: prevents ~80K hidden reasoning tokens per call
-_THINKING_OFF = {"thinking": {"type": "disabled"}}
-
 
 class DeepSeekClient:
     def __init__(self, api_key: str):
@@ -42,10 +42,8 @@ class DeepSeekClient:
 
     @property
     def cost(self) -> float:
-        # First call: cache miss; subsequent calls: cache hit on shared prefix.
-        # Using miss rate for a conservative (slightly over) estimate.
         return (
-            self.prompt_tokens  / 1_000_000 * _PRICE_INPUT_MISS
+            self.prompt_tokens     / 1_000_000 * _PRICE_INPUT_MISS
             + self.completion_tokens / 1_000_000 * _PRICE_OUTPUT
         )
 
@@ -54,6 +52,7 @@ class DeepSeekClient:
         system: str,
         user_message: str,
         stream_cb: Optional[Callable[[str], None]] = None,
+        max_tokens: Optional[int] = None,
     ) -> str:
         messages = [
             {"role": "system", "content": system},
@@ -64,20 +63,25 @@ class DeepSeekClient:
             messages=messages,
             extra_body=_THINKING_OFF,
         )
+        if max_tokens:
+            common["max_tokens"] = max_tokens
 
         if stream_cb:
-            resp = self._client.chat.completions.create(**common, stream=True)
+            resp = self._client.chat.completions.create(
+                **common,
+                stream=True,
+                stream_options={"include_usage": True},  # exact token count in stream
+            )
             full = ""
             for chunk in resp:
                 delta = chunk.choices[0].delta.content or ""
                 if delta:
                     full += delta
                     stream_cb(delta)
+                # usage arrives on the final chunk when include_usage=True
                 if hasattr(chunk, "usage") and chunk.usage:
                     self.prompt_tokens     += chunk.usage.prompt_tokens     or 0
                     self.completion_tokens += chunk.usage.completion_tokens or 0
-            if self.completion_tokens == 0:
-                self.completion_tokens += max(1, len(full) // 4)
             return full
 
         resp = self._client.chat.completions.create(**common)

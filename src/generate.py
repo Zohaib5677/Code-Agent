@@ -1,18 +1,23 @@
 import re
 import json
 import time
+import threading
 from pathlib import Path
 from typing import Callable, List, Optional, Tuple
 
 from api import DeepSeekClient, GENERATOR_SYSTEM
 
-BATCH_SIZE = 8       # files per API call
-BATCH_DELAY = 1.5    # seconds between batches (avoids rate-limit on rapid calls)
-RETRY_THRESHOLD = 0.6  # retry batch if yield < 60% of expected
+BATCH_SIZE = 8
+BATCH_DELAY = 1.5
+MAX_TOKENS_PER_BATCH = 16_000
 
 _BATCH_USER_TMPL = """\
+{clarification_block}
 Generate ONLY the {n} files listed below for the {project_name} project.
 Language/stack: {tech_stack}.
+
+Full project file list (for correct imports and cross-file consistency):
+{full_plan_paths}
 
 Architecture summary:
 {arch_summary}
@@ -81,12 +86,16 @@ def _arch_summary(arch_json: str) -> str:
         arch = data.get("architecture", {})
         priority = ["executive_summary", "tech_stack", "components", "general",
                     "a._executive_summary", "d._detailed_technical_design"]
-        keep = {k: arch[k][:300] for k in priority if k in arch}
+        keep = {k: arch[k][:600] for k in priority if k in arch}
         if not keep:
-            keep = {k: str(v)[:300] for k, v in list(arch.items())[:2]}
-        return json.dumps(keep, ensure_ascii=False, separators=(",", ":"))[:1200]
+            keep = {k: str(v)[:600] for k, v in list(arch.items())[:3]}
+        return json.dumps(keep, ensure_ascii=False, separators=(",", ":"))[:3000]
     except Exception:
-        return arch_json[:1200]
+        return arch_json[:3000]
+
+
+def _full_plan_paths(plan: dict) -> str:
+    return "\n".join(f["path"] for f in plan.get("files", []))
 
 
 def _call_batch(
@@ -95,15 +104,29 @@ def _call_batch(
     plan: dict,
     batch: list,
     log: Callable[[str], None],
+    clarifications: Optional[str] = None,
 ) -> Tuple[List[Tuple[str, str]], str]:
-    """Single API call for one batch. Returns (pairs, raw_text)."""
     file_list = "\n".join(
         f"- {f['path']}  ({f.get('description', '')})" for f in batch
     )
+
+    # Inject clarifications at the top of every batch prompt
+    if clarifications:
+        cblock = (
+            "=" * 60 + "\n"
+            "MANDATORY USER REQUIREMENTS — apply to every file you generate:\n"
+            f"{clarifications}\n"
+            "=" * 60 + "\n\n"
+        )
+    else:
+        cblock = ""
+
     user_msg = _BATCH_USER_TMPL.format(
+        clarification_block=cblock,
         n=len(batch),
         project_name=plan.get("project_name", "project"),
         tech_stack=plan.get("tech_stack", plan.get("language", "")),
+        full_plan_paths=_full_plan_paths(plan),
         arch_summary=_arch_summary(arch_json),
         file_list=file_list,
     )
@@ -115,11 +138,10 @@ def _call_batch(
         collected.append(chunk)
         prev = chars[0]
         chars[0] += len(chunk)
-        # Log at every 5 KB boundary
         if prev // 5000 < chars[0] // 5000:
             log(f"   ↳ {chars[0]:,} chars received...")
 
-    client.call(GENERATOR_SYSTEM, user_msg, stream_cb=on_chunk)
+    client.call(GENERATOR_SYSTEM, user_msg, stream_cb=on_chunk, max_tokens=MAX_TOKENS_PER_BATCH)
     full_text = "".join(collected)
     pairs = parse_files(full_text, len(batch))
     return pairs, full_text
@@ -133,6 +155,8 @@ def generate_files(
     plan: dict,
     output_dir: Path,
     log: Callable[[str], None],
+    stop_event: Optional[threading.Event] = None,
+    clarifications: Optional[str] = None,
 ) -> List[Path]:
     all_files = plan.get("files", [])
     if not all_files:
@@ -149,25 +173,29 @@ def generate_files(
     skipped: List[str] = []
 
     for idx, batch in enumerate(batches, 1):
+        # ── Stop check ────────────────────────────────────────────────────
+        if stop_event and stop_event.is_set():
+            log("🛑 Generation stopped by user.")
+            break
+
         if idx > 1:
-            time.sleep(BATCH_DELAY)   # avoid hitting rate limits on rapid calls
+            time.sleep(BATCH_DELAY)
 
         log(f"⚡ Batch {idx}/{total} — {len(batch)} files...")
-        pairs, raw_text = _call_batch(client, arch_json, plan, batch, log)
+        pairs, raw_text = _call_batch(client, arch_json, plan, batch, log, clarifications)
 
-        # ── Retry once if yield is low ────────────────────────────────────
-        if len(pairs) < len(batch) * RETRY_THRESHOLD:
-            found_paths = {p for p, _ in pairs}
-            missing = [f for f in batch if f["path"] not in found_paths]
-            if missing:
-                log(f"   ↻ Only {len(pairs)}/{len(batch)} files found — retrying {len(missing)} missing...")
-                time.sleep(BATCH_DELAY)
-                retry_pairs, retry_raw = _call_batch(client, arch_json, plan, missing, log)
-                # Merge: prefer retry results for paths that exist in both
-                retry_map = {p: c for p, c in retry_pairs}
-                pairs = [(p, retry_map.get(p, c)) for p, c in pairs] + \
-                        [(p, c) for p, c in retry_pairs if p not in {pp for pp, _ in pairs}]
-                raw_text += "\n---RETRY---\n" + retry_raw
+        # ── Always retry missing files ────────────────────────────────────
+        found_paths = {p for p, _ in pairs}
+        missing = [f for f in batch if f["path"] not in found_paths]
+        if missing and not (stop_event and stop_event.is_set()):
+            log(f"   ↻ {len(missing)}/{len(batch)} files missing — retrying...")
+            time.sleep(BATCH_DELAY)
+            retry_pairs, retry_raw = _call_batch(
+                client, arch_json, plan, missing, log, clarifications)
+            retry_map = {p: c for p, c in retry_pairs}
+            pairs = [(p, retry_map.get(p, c)) for p, c in pairs] + \
+                    [(p, c) for p, c in retry_pairs if p not in {pp for pp, _ in pairs}]
+            raw_text += "\n---RETRY---\n" + retry_raw
 
         # ── Write found files ─────────────────────────────────────────────
         for rel_path, content in pairs:
@@ -178,29 +206,24 @@ def generate_files(
             target.write_text(content, encoding="utf-8")
             written.append(target)
             written_paths.add(rel_path)
-            log(f"✍️  Writing: {rel_path}")
+            log(f"✍️  {rel_path}")
 
-        # ── Track truly skipped files ─────────────────────────────────────
         found_set = {p for p, _ in pairs}
         for f in batch:
             if f["path"] not in found_set:
                 skipped.append(f["path"])
 
-        # ── Save raw output for failed/partial batches ────────────────────
         if len(pairs) < len(batch):
             debug_file = output_dir / f"_debug_batch_{idx}.txt"
             debug_file.write_text(raw_text, encoding="utf-8")
-            log(f"   💾 Raw saved → _debug_batch_{idx}.txt ({len(raw_text):,} chars)")
+            log(f"   💾 Raw saved → _debug_batch_{idx}.txt")
 
-    # ── Summary of skipped files ──────────────────────────────────────────────
     if skipped:
         log(f"")
         log(f"⚠️  {len(skipped)} files could not be generated:")
         for p in skipped:
             log(f"   • {p}")
-        # Write a manifest so the user knows what's missing
-        manifest = output_dir / "_missing_files.txt"
-        manifest.write_text("\n".join(skipped), encoding="utf-8")
-        log(f"   (list saved to _missing_files.txt)")
+        (output_dir / "_missing_files.txt").write_text("\n".join(skipped), encoding="utf-8")
+        log("   (list saved to _missing_files.txt)")
 
     return written
