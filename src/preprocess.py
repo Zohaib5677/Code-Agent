@@ -5,8 +5,8 @@ from typing import Dict, Optional
 
 # Hard caps to bound input tokens in the plan call.
 # 12,000 chars ≈ 3,000 tokens → plan input stays under ~3,500 tokens total.
-_MAX_SECTION_CHARS = 2_000
-_MAX_ARCH_JSON_CHARS = 12_000
+_MAX_SECTION_CHARS = 4_000
+_MAX_ARCH_JSON_CHARS = 24_000
 
 
 def _strip_md(text: str) -> str:

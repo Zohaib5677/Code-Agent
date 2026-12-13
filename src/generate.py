@@ -89,9 +89,9 @@ def _arch_summary(arch_json: str) -> str:
         keep = {k: arch[k][:600] for k in priority if k in arch}
         if not keep:
             keep = {k: str(v)[:600] for k, v in list(arch.items())[:3]}
-        return json.dumps(keep, ensure_ascii=False, separators=(",", ":"))[:3000]
+        return json.dumps(keep, ensure_ascii=False, separators=(",", ":"))[:6000]
     except Exception:
-        return arch_json[:3000]
+        return arch_json[:6000]
 
 
 def _full_plan_paths(plan: dict) -> str:

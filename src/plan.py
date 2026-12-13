@@ -4,11 +4,9 @@ from typing import Callable, Optional
 
 from api import DeepSeekClient, PLANNER_SYSTEM
 
-MAX_FILES = 35   # hard cap — ~$0.10–0.30 generation cost, well under $1
-
 _PLAN_USER_TMPL = """\
 {clarification_block}
-Analyze this architecture documentation and produce a file plan.
+Analyze this architecture documentation and produce a complete file plan.
 
 ARCHITECTURE:
 {arch_json}
@@ -19,12 +17,16 @@ Each must have at least one file before any component gets a second file.
 2. MANDATORY — every plan must include:
    - Dependency manifest: package.json OR requirements.txt (match the tech stack)
    - README.md
-   - Dockerfile (if the architecture mentions containers or deployment)
+   - Dockerfile per service (if the architecture mentions containers or deployment)
    - At least one test file per major component/service
    - Frontend/UI source files IF a web or desktop UI was specified in the architecture or clarifications
-3. Maximum {max_files} files total. After mandatory coverage, add: \
-entry points, core domain logic, shared utilities, SQL schema, k8s manifest.
-4. Skip: lock files (package-lock.json, yarn.lock), generated files, IDE configs.
+3. Plan as many files as the project genuinely needs — do NOT cut files to hit an \
+arbitrary number. A large microservices project may need 70+ files; a simple \
+single-service app may need 15. Let the architecture drive the count.
+4. Order files by importance: entry points and core domain logic first, \
+shared utilities next, tests last. This ensures the most critical code is \
+always generated even if a budget limit is reached.
+5. Skip: lock files (package-lock.json, yarn.lock), generated files, IDE configs.
 
 Respond with ONLY valid JSON — no markdown fences, no text before or after:
 {{
@@ -38,9 +40,11 @@ Respond with ONLY valid JSON — no markdown fences, no text before or after:
 
 _PLAN_USER_FALLBACK = """\
 {clarification_block}
-List the {max_files} most important files for this project as JSON. \
+List the most important files for this project as JSON. \
 Ensure every component has at least one file, and always include \
-package.json or requirements.txt, README.md, Dockerfile, and test files.
+package.json or requirements.txt, README.md, Dockerfile, and test files. \
+Plan as many files as the architecture needs — small project: ~15, \
+large microservices project: 60-80+.
 Architecture: {arch_json}
 Return ONLY: {{"project_name":"...","tech_stack":"...","language":"...","files":[{{"path":"...","description":"...","type":"source"}}]}}"""
 
@@ -80,7 +84,6 @@ def generate_plan(
         log(f"📋 Call 1/2 — generating file plan (attempt {attempt})...")
         user_msg = tmpl.format(
             arch_json=arch_json,
-            max_files=MAX_FILES,
             clarification_block=cblock,
         )
         try:
@@ -103,11 +106,6 @@ def generate_plan(
                     f"File plan failed after {attempt} attempts.\nLast response: {raw[:400]}"
                 )
             continue
-
-        files = plan.get("files", [])
-        if len(files) > MAX_FILES:
-            plan["files"] = files[:MAX_FILES]
-            log(f"   (truncated to {MAX_FILES} files)")
 
         log(f"   Project : {plan.get('project_name', 'unknown')}")
         log(f"   Stack   : {plan.get('tech_stack', 'unknown')}")
