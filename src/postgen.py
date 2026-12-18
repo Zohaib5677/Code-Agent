@@ -1,10 +1,11 @@
 """
 Post-generation step: scan the written files locally, then make ONE cheap API call
-to produce the infrastructure files that need to know the whole project first:
-  - package.json  OR  requirements.txt
+to produce the infrastructure + documentation files that need the whole project first:
+  - requirements.txt  OR  package.json
   - .env.example
   - docker-compose.yml
   - Makefile
+  - README.md  (with accurate directory tree generated from actual written files)
 """
 import re
 from pathlib import Path
@@ -22,8 +23,7 @@ _NODE_BUILTINS: Set[str] = {
     'querystring', 'readline', 'repl', 'stream', 'string_decoder', 'timers',
     'tls', 'tty', 'url', 'util', 'v8', 'vm', 'worker_threads', 'zlib',
 }
-# "node:*" prefix variants
-_NODE_BUILTINS.update({f"node:{m}" for m in _NODE_BUILTINS})
+_NODE_BUILTINS.update({f"node:{m}" for m in list(_NODE_BUILTINS)})
 
 _PYTHON_BUILTINS: Set[str] = {
     'os', 'sys', 'json', 're', 'math', 'datetime', 'time', 'random',
@@ -41,17 +41,21 @@ _PYTHON_BUILTINS: Set[str] = {
 # ── API prompt ────────────────────────────────────────────────────────────────
 
 _POSTGEN_SYSTEM = (
-    "You are a senior DevOps engineer. Generate production-ready infrastructure files "
+    "You are a senior DevOps engineer and technical writer. "
+    "Generate production-ready infrastructure and documentation files "
     "for a software project using ONLY <file path=\"...\">content</file> blocks. No prose."
 )
 
 _POSTGEN_PROMPT = """\
-Generate missing infrastructure files for this project using the scan data below.
+Generate infrastructure and documentation files for this project using the scan data below.
 
 PROJECT  : {project_name}
 STACK    : {tech_stack}
 
-SERVICES (Dockerfiles found — build contexts are relative to project root):
+ACTUAL DIRECTORY LAYOUT (all files that were generated):
+{directory_tree}
+
+SERVICES (Dockerfiles found):
 {services}
 
 EXTERNAL PACKAGES USED (scanned from every source file):
@@ -63,27 +67,40 @@ ENVIRONMENT VARIABLES REFERENCED (scanned from every source file):
 PORT ASSIGNMENTS DETECTED:
 {ports}
 
-Generate ALL four files using ONLY <file path="...">content</file> format.
-Start immediately with <file — zero preamble.
+Generate ALL five files using ONLY <file path="...">content</file> format.
+Start immediately with <file - zero preamble.
 
-FILE 1 — {dep_manifest}
+FILE 1 - {dep_manifest}
   Include every package listed above at a sensible stable semver version.
   For package.json: include "scripts" (start, dev, test, build) and "engines".
 
-FILE 2 — .env.example
+FILE 2 - .env.example
   One line per env var: VAR=placeholder_value  # comment describing what it is
-  Group by service. Never use real secrets — use descriptive placeholders.
+  Group by service. Never use real secrets - use descriptive placeholders.
 
-FILE 3 — docker-compose.yml
+FILE 3 - docker-compose.yml
   - Wire ALL services above with correct build context paths.
   - Add infrastructure containers: postgres, redis, rabbitmq (only if referenced).
   - Fix any port conflicts (assign unique host ports).
   - Add healthchecks, depends_on, restart: unless-stopped.
   - Use env_file: .env for all services.
 
-FILE 4 — Makefile
+FILE 4 - Makefile
   Targets: install, dev, start, stop, restart, logs, test, migrate, clean.
   Use tabs for indentation. Keep commands simple and cross-platform where possible.
+
+FILE 5 - README.md
+  Sections (in order):
+  1. Project title + one-paragraph description
+  2. Tech Stack (bulleted list of all technologies)
+  3. Project Structure (render the ACTUAL directory layout verbatim in a code block)
+  4. Prerequisites (what to install before running)
+  5. Quick Start (step-by-step: clone, copy .env.example, make install, make dev)
+  6. Environment Variables (table: variable | description | example value)
+  7. Available Make Targets (table of make commands)
+  8. API Endpoints (if backend service detected — list key routes with method+path+description)
+  9. Running Tests
+  10. Docker Deployment
 
 End after the last </file>."""
 
@@ -91,7 +108,6 @@ End after the last </file>."""
 # ── Local scanners (zero API cost) ───────────────────────────────────────────
 
 def _pkg_name(raw: str) -> Optional[str]:
-    """Extract the package name from a require/import path. Returns None for local/builtin."""
     raw = raw.strip()
     if not raw or raw[0] in ('.', '/'):
         return None
@@ -156,15 +172,14 @@ def _scan_env_vars(files: List[Path]) -> Set[str]:
 
 
 def _scan_services(output_dir: Path) -> List[Dict]:
-    """Find Dockerfiles → infer service name, build context, and listening port."""
     services = []
     port_pat = re.compile(r'(?:process\.env\.\w*PORT\w*\s*\|\|\s*|PORT\s*=\s*)(\d{3,5})')
-
     for dockerfile in sorted(output_dir.rglob('Dockerfile*')):
         svc_dir = dockerfile.parent
-        name = svc_dir.name
+        name = svc_dir.name if svc_dir != output_dir else "app"
         context = str(svc_dir.relative_to(output_dir)).replace('\\', '/')
-
+        if context == '.':
+            context = '.'
         port = None
         for entry_name in ('index.js', 'server.js', 'app.js', 'main.py',
                             'src/index.js', 'src/server.js', 'src/app.js', 'src/main.py'):
@@ -177,7 +192,6 @@ def _scan_services(output_dir: Path) -> List[Dict]:
                         break
                 except Exception:
                     pass
-
         services.append({'name': name, 'context': context, 'port': port,
                          'dockerfile': str(dockerfile.relative_to(output_dir)).replace('\\', '/')})
     return services
@@ -190,13 +204,40 @@ def _detect_port_issues(services: List[Dict]) -> List[str]:
         p = svc.get('port')
         if p:
             if p in seen:
-                lines.append(f"{svc['name']}: port {p}  ⚠️ CONFLICT with {seen[p]} — assign a new port")
+                lines.append(f"{svc['name']}: port {p}  CONFLICT with {seen[p]} - assign a new port")
             else:
                 seen[p] = svc['name']
                 lines.append(f"{svc['name']}: port {p}")
         else:
-            lines.append(f"{svc['name']}: port unknown — assign one")
+            lines.append(f"{svc['name']}: port unknown - assign one")
     return lines
+
+
+def _build_directory_tree(output_dir: Path) -> str:
+    """Build a text directory tree of all generated files, excluding debug/internal files."""
+    lines: List[str] = [f"{output_dir.name}/"]
+    all_paths = sorted(
+        p for p in output_dir.rglob('*')
+        if not any(part.startswith('_') or part == '__pycache__'
+                   for part in p.relative_to(output_dir).parts)
+    )
+    dirs_seen: Set[Path] = set()
+    for path in all_paths:
+        rel = path.relative_to(output_dir)
+        depth = len(rel.parts) - 1
+        indent = "    " * depth
+        connector = "+-- "
+        # Emit parent directories we haven't shown yet
+        for i in range(1, len(rel.parts)):
+            parent = output_dir / Path(*rel.parts[:i])
+            if parent not in dirs_seen and parent != output_dir:
+                dirs_seen.add(parent)
+                p_depth = i - 1
+                p_indent = "    " * p_depth
+                lines.append(f"{p_indent}{connector}{rel.parts[i-1]}/")
+        if path.is_file():
+            lines.append(f"{indent}{connector}{path.name}")
+    return "\n".join(lines[:200])  # cap at 200 lines
 
 
 # ── Main entry point ──────────────────────────────────────────────────────────
@@ -209,7 +250,7 @@ def run_postgen(
 ) -> List[Path]:
     """
     Scan generated files locally, then make ONE API call to produce
-    package.json/.env.example/docker-compose.yml/Makefile.
+    requirements.txt/.env.example/docker-compose.yml/Makefile/README.md.
     Returns list of written paths.
     """
     log("🔎 Post-gen: scanning generated files for infrastructure data...")
@@ -225,31 +266,29 @@ def run_postgen(
     language = plan.get('language', '').lower()
     is_python = 'python' in language or len(py_files) > len(js_files)
 
-    packages = _scan_py_packages(py_files) if is_python else _scan_js_packages(js_files)
-    env_vars  = _scan_env_vars(all_files)
-    services  = _scan_services(output_dir)
+    packages   = _scan_py_packages(py_files) if is_python else _scan_js_packages(js_files)
+    env_vars   = _scan_env_vars(all_files)
+    services   = _scan_services(output_dir)
     port_lines = _detect_port_issues(services)
+    dir_tree   = _build_directory_tree(output_dir)
 
     log(f"   Services : {len(services)}  |  Packages : {len(packages)}  |  Env vars : {len(env_vars)}")
-
-    if not services and not packages and not env_vars:
-        log("   Nothing actionable found — skipping post-gen.")
-        return []
 
     dep_manifest = 'requirements.txt' if is_python else 'package.json'
 
     services_str = "\n".join(
-        f"  - {s['name']}  (context: {s['context']})"
+        f"  - {s['name']}  (context: {s['context']}, dockerfile: {s['dockerfile']})"
         for s in services
-    ) or "  (none detected)"
+    ) or "  (none detected - generate a root-level Dockerfile for single-container deployment)"
 
-    packages_str = "\n".join(f"  - {p}" for p in sorted(packages)) or "  (none)"
-    env_vars_str = "\n".join(f"  - {v}" for v in sorted(env_vars)) or "  (none)"
-    ports_str    = "\n".join(f"  - {l}" for l in port_lines)        or "  (none detected)"
+    packages_str = "\n".join(f"  - {p}" for p in sorted(packages)) or "  (none detected)"
+    env_vars_str = "\n".join(f"  - {v}" for v in sorted(env_vars)) or "  (none detected)"
+    ports_str    = "\n".join(f"  - {l}" for l in port_lines) or "  (none detected)"
 
     user_msg = _POSTGEN_PROMPT.format(
         project_name=plan.get('project_name', 'project'),
         tech_stack=plan.get('tech_stack', plan.get('language', 'unknown')),
+        directory_tree=dir_tree,
         services=services_str,
         packages=packages_str,
         env_vars=env_vars_str,
@@ -257,14 +296,14 @@ def run_postgen(
         dep_manifest=dep_manifest,
     )
 
-    log(f"🔧 Generating {dep_manifest} · .env.example · docker-compose.yml · Makefile...")
+    log(f"🔧 Generating {dep_manifest} · .env.example · docker-compose.yml · Makefile · README.md...")
     try:
-        raw = client.call(_POSTGEN_SYSTEM, user_msg, max_tokens=6000)
+        raw = client.call(_POSTGEN_SYSTEM, user_msg, max_tokens=8000)
     except Exception as exc:
         log(f"   ⚠️  Post-gen API call failed: {exc}")
         return []
 
-    pairs = parse_files(raw, 4)
+    pairs = parse_files(raw, 5)
     if not pairs:
         log("   ⚠️  Could not parse post-gen response — skipping.")
         return []

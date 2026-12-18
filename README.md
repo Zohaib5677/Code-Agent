@@ -2,12 +2,13 @@
 A Claude Code-style autonomous code generation agent for Windows. Feed it an architecture documentation file and UML view descriptions; it reads, understands, and generates a complete, runnable software project — source code, tests, README, Dockerfile, dependency manifests, and infrastructure files.
 Powered by **DeepSeek v4 Pro** via the official DeepSeek API. Designed to generate a full project for within one dollar, when it hit the 0.8 dollars then it stop as a safety guard.
 ## What it does
-1. **Preprocesses** your architecture markdown into a compact JSON representation the LLM can reason over efficiently.
-2. **Clarifies** it asks you targeted questions about anything ambiguous in the architecture before writing a single file.
-3. **Plans** a complete file list driven entirely by the architecture's complexity (no artificial file count cap).
-4. **Generates** all files in parallel batches, then runs up to 5 automatic retry sweeps until every planned file exists.
-5. **Fixes** broken JSON, YAML, and syntax errors locally where possible; falls back to an API fix call only when needed.
-6. **Post-generates** infrastructure files in one cheap final call: scans actual written files for real dependencies, env vars, and services, then produces `package.json` / `requirements.txt`, `.env.example`, `docker-compose.yml`, and `Makefile`.
+
+1. **Preprocesses** your architecture markdown into compact JSON — strips formatting noise, extracts sections and PlantUML diagrams, and injects gap-detection hints so implied components (frontend, mobile) are never missed. Capped at 24,000 chars to control input costs.
+2. **Skeleton (2-pass)** — Pass 1 analyses the full architecture and produces a complete file list with per-file LOC estimates, dependency order, and optimal batch groupings. Pass 2 generates typed API contracts (function signatures, class methods) for every shared module so all batches agree on the same interfaces.
+3. **Generates** all files in dependency-ordered batches. Every batch receives the **full architecture document** (endpoints, SQL schemas, protobuf contracts) and a file list with descriptions so the LLM implements the actual spec rather than inventing its own. Missing files are automatically retried per batch.
+4. **Fixes** syntax errors locally first (JSON trailing commas, stray markdown fences, Python AST check) — API fix call only as a last resort.
+5. **Post-generates** infrastructure in one final call: scans all written files for real package imports, env variable references, Dockerfile locations, and port numbers, then produces `requirements.txt` / `package.json`, `.env.example`, `docker-compose.yml`, `Makefile`, and `README.md`.
+6. **Checkpoints** after every batch — if the run is stopped or interrupted, clicking Generate again resumes from where it left off rather than starting over.
 
 **Budget guard:** stops the entire run if cumulative cost reaches $0.80.
 
@@ -75,22 +76,26 @@ The script installs dependencies, runs PyInstaller `--onefile`, and outputs `dis
 ```
 Code-Agent/
 ├── src/
-│   ├── main.py          # Entry point
-│   ├── api.py           # DeepSeek API client (token counting, cost tracking)
-│   ├── config.py        # API key persistence (~/.codeagent/config.json)
-│   ├── preprocess.py    # Markdown → compact JSON (capped at 24,000 chars)
-│   ├── clarify.py       # Pre-generation gap analysis
-│   ├── plan.py          # File plan generation
-│   ├── generate.py      # Batch file generation + sweep retry loop
-│   ├── fix.py           # Local + API-assisted file fixing
-│   ├── postgen.py       # Post-generation infrastructure file creator
-│   ├── runner.py        # Pipeline orchestrator (background thread)
+│   ├── main.py           # Entry point — launches the GUI
+│   ├── api.py            # DeepSeek API client (streaming, token counting, cache-aware cost tracking)
+│   ├── config.py         # Persistent settings (~/.codeagent/config.json) — API key, theme
+│   ├── preprocess.py     # Architecture .md → compact JSON (strips noise, extracts sections + PlantUML, injects gap hints)
+│   ├── skeleton.py       # Two-pass skeleton: file list + LOC-based batch plan (Pass 1) + typed API contracts for shared modules (Pass 2)
+│   ├── plan.py           # Fallback flat file planner (used if skeleton fails)
+│   ├── clarify.py        # Pre-generation gap analysis (currently skipped — skeleton handles gaps autonomously)
+│   ├── generate.py       # Batch code generation — passes full arch doc + file descriptions to every batch, retries missing files
+│   ├── fix.py            # Syntax validation (JSON / Python AST / YAML) with local fix first, API fix as fallback
+│   ├── postgen.py        # Post-gen infrastructure — scans written files for real deps/env vars/ports, generates 5 infra files
+│   ├── checkpoint.py     # Checkpoint save/load/clear — enables resume after stop or crash
+│   ├── runner.py         # Pipeline orchestrator (background thread) — preprocess → skeleton → generate → fix → postgen
 │   └── gui/
-│       ├── window.py    # Main application window (CustomTkinter)
-│       └── dialogs.py   # API key settings dialog
+│       ├── window.py     # Main application window (CustomTkinter) — sidebar, agent log, batch progress dots, state machine
+│       └── dialogs.py    # Settings dialog — API key input and validation
 ├── example input/
-│   ├── Architecture_Documentation.md
-│   └── Architecture_View.md
+│   ├── Architecture_Documentation.md   # Sample architecture doc (Space Fractions system)
+│   └── Architecture_View.md            # Sample UML / views file
+├── code_agent.spec       # PyInstaller spec for building the exe
+├── build.bat             # One-click build script
 └── README.md
 ```
 
